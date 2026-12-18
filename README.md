@@ -244,7 +244,7 @@ Place a demo order from the frontend. Check `docker compose ps` and `docker comp
 Build images from the repository root. For Minikube, either use `eval $(minikube docker-env)` before building, or push images to your own registry and replace the image names in `k8s/05-backend.yaml` and `k8s/06-frontend.yaml`.
 
 ```bash
-docker build -t food-ordering-backend:1.0.0 ./backend
+docker build -t food-ordering-backend:1.0.1 ./backend
 docker build -t food-ordering-frontend:1.0.0 ./frontend
 kubectl apply -f k8s/
 kubectl rollout status deploy/mysql -n food-ordering
@@ -254,7 +254,7 @@ kubectl get pods,svc,pvc -n food-ordering
 kubectl port-forward -n food-ordering svc/frontend 8090:80
 ```
 
-Published images: [`dakshsingh01/food-ordering-frontend`](https://hub.docker.com/r/dakshsingh01/food-ordering-frontend) and [`dakshsingh01/food-ordering-backend`](https://hub.docker.com/r/dakshsingh01/food-ordering-backend). The cluster manifests use the local Minikube image tags above; for a fresh cluster, replace those image references with the published Docker Hub names and set `imagePullPolicy: Always` (or use a versioned tag).
+Published images: [`dakshsingh01/food-ordering-frontend`](https://hub.docker.com/r/dakshsingh01/food-ordering-frontend) and [`dakshsingh01/food-ordering-backend`](https://hub.docker.com/r/dakshsingh01/food-ordering-backend). The cluster manifests use the local Minikube image tags above; for a fresh cluster, replace those image references with `dakshsingh01/food-ordering-frontend:1.0.0` and `dakshsingh01/food-ordering-backend:1.0.1` and set `imagePullPolicy: Always` (or use the versioned tags).
 
 Open http://localhost:8090 after starting the port-forward. Without an ingress controller, the frontend NodePort is 30080. Prometheus is deployed in the namespace by `k8s/08-prometheus.yaml`; open its UI with `kubectl port-forward -n food-ordering svc/prometheus 9091:9090`, then visit http://localhost:9091/targets. Grafana's provisioned Prometheus data source uses this forwarded Kubernetes Prometheus endpoint; keep that port-forward running while viewing Grafana. To publish images, tag both images with your Docker Hub namespace, run `docker login`, then `docker push`; credentials and registry namespace are intentionally not hard-coded.
 
@@ -271,3 +271,5 @@ sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
 ```
 
 The first query is requests per second, the second estimates p95 latency in seconds, and the third is 5xx responses per second. Validate the metrics endpoint, Prometheus **Status → Targets**, panels, and alert evaluation after generating traffic. Screenshots and actual successful deployment evidence must be captured from the target cluster at submission time.
+
+To demonstrate the latency alert, call the menu endpoint with `?delayMs=1500` while generating more than 0.1 requests/second for at least 2 minutes. The delay is capped at 10 seconds and defaults to zero, so ordinary menu requests keep their normal behavior. After the rule's 2-minute pending period, confirm it fires, then stop the slow calls and confirm recovery to Normal.
