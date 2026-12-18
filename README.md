@@ -254,11 +254,13 @@ kubectl get pods,svc,pvc -n food-ordering
 kubectl port-forward -n food-ordering svc/frontend 8090:80
 ```
 
+Published images: [`dakshsingh01/food-ordering-frontend`](https://hub.docker.com/r/dakshsingh01/food-ordering-frontend) and [`dakshsingh01/food-ordering-backend`](https://hub.docker.com/r/dakshsingh01/food-ordering-backend). The cluster manifests use the local Minikube image tags above; for a fresh cluster, replace those image references with the published Docker Hub names and set `imagePullPolicy: Always` (or use a versioned tag).
+
 Open http://localhost:8090 after starting the port-forward. Without an ingress controller, the frontend NodePort is 30080. Prometheus is deployed in the namespace by `k8s/08-prometheus.yaml`; open its UI with `kubectl port-forward -n food-ordering svc/prometheus 9091:9090`, then visit http://localhost:9091/targets. Grafana's provisioned Prometheus data source uses this forwarded Kubernetes Prometheus endpoint; keep that port-forward running while viewing Grafana. To publish images, tag both images with your Docker Hub namespace, run `docker login`, then `docker push`; credentials and registry namespace are intentionally not hard-coded.
 
 ### Monitoring
 
-Prometheus config is in `prometheus/prometheus.yml`; the in-cluster target uses the backend Service DNS. The Compose config is also included for a local run. Import/provision `grafana/dashboards/food-ordering.json` for the four panels. Grafana alert provisioning is in `grafana/provisioning/alerting/food-ordering.yaml`: p95 exceeds 1s for 2m, with request rate >0.1 req/s to suppress idle-traffic false alerts. The pod readiness panel needs kube-state-metrics; it may be empty without that exporter.
+Prometheus config is in `prometheus/prometheus.yml`; the in-cluster targets use the backend and kube-state-metrics Service DNS names. `k8s/09-kube-state-metrics.yaml` deploys a namespace-scoped pod metrics exporter with read-only RBAC. The dashboard's backend readiness panel counts ready backend pods. The Compose config is also included for a local run. Import/provision `grafana/dashboards/food-ordering.json` for all four panels. Grafana alert provisioning is in `grafana/provisioning/alerting/food-ordering.yaml`: p95 exceeds 1s for 2m, with request rate >0.1 req/s to suppress idle-traffic false alerts.
 
 PromQL:
 
