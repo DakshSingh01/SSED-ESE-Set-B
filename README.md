@@ -251,13 +251,14 @@ kubectl rollout status deploy/mysql -n food-ordering
 kubectl rollout status deploy/backend -n food-ordering
 kubectl rollout status deploy/frontend -n food-ordering
 kubectl get pods,svc,pvc -n food-ordering
+kubectl port-forward -n food-ordering svc/frontend 8090:80
 ```
 
-Use `kubectl port-forward -n food-ordering svc/frontend 8081:80` and open http://localhost:8081. Without an ingress controller, the frontend NodePort is 30080. To publish images, tag both images with your Docker Hub namespace, run `docker login`, then `docker push`; credentials and registry namespace are intentionally not hard-coded.
+Open http://localhost:8090 after starting the port-forward. Without an ingress controller, the frontend NodePort is 30080. Prometheus is deployed in the namespace by `k8s/08-prometheus.yaml`; open its UI with `kubectl port-forward -n food-ordering svc/prometheus 9091:9090`, then visit http://localhost:9091/targets. Grafana's provisioned Prometheus data source uses this forwarded Kubernetes Prometheus endpoint; keep that port-forward running while viewing Grafana. To publish images, tag both images with your Docker Hub namespace, run `docker login`, then `docker push`; credentials and registry namespace are intentionally not hard-coded.
 
 ### Monitoring
 
-Prometheus config is in `prometheus/prometheus.yml`; the in-cluster target uses the backend Service DNS. The Compose config is also included for a local run. Import/provision `grafana/dashboards/food-ordering.json` for the four panels. Grafana alert provisioning is in `grafana/alerting/food-ordering.yaml`: p95 exceeds 1s for 2m, with request rate >0.1 req/s to suppress idle-traffic false alerts. The pod readiness panel needs kube-state-metrics; it may be empty without that exporter.
+Prometheus config is in `prometheus/prometheus.yml`; the in-cluster target uses the backend Service DNS. The Compose config is also included for a local run. Import/provision `grafana/dashboards/food-ordering.json` for the four panels. Grafana alert provisioning is in `grafana/provisioning/alerting/food-ordering.yaml`: p95 exceeds 1s for 2m, with request rate >0.1 req/s to suppress idle-traffic false alerts. The pod readiness panel needs kube-state-metrics; it may be empty without that exporter.
 
 PromQL:
 
