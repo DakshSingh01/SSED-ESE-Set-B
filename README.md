@@ -217,3 +217,54 @@ Create one Grafana alert rule:
 5. HPA is not required in this Set B paper.
 6. Use the cluster's default StorageClass for PVC provisioning where available. If dynamic provisioning is unavailable, assess the PVC manifest and documented storage limitation fairly.
 7. Award marks for working, verifiable configurations rather than the mere presence of YAML files.
+
+---
+
+## Completed deployment and monitoring guide
+
+### Local run (Docker Compose)
+
+Requirements: Docker Desktop with Compose. Copy `.env.example` to `.env` and replace the sample values before sharing/deploying.
+
+```bash
+docker compose up --build -d
+```
+
+- Frontend: http://localhost:8081
+- Backend health: http://localhost:8082/health
+- API menu: http://localhost:8082/api/menu
+- Prometheus metrics: http://localhost:8082/actuator/prometheus
+- Prometheus: http://localhost:9090
+- Grafana: http://localhost:3000 (admin / value of `GRAFANA_PASSWORD`)
+
+Place a demo order from the frontend. Check `docker compose ps` and `docker compose logs backend` for runtime evidence.
+
+### Kubernetes deployment
+
+Build images from the repository root. For Minikube, either use `eval $(minikube docker-env)` before building, or push images to your own registry and replace the image names in `k8s/05-backend.yaml` and `k8s/06-frontend.yaml`.
+
+```bash
+docker build -t food-ordering-backend:1.0.0 ./backend
+docker build -t food-ordering-frontend:1.0.0 ./frontend
+kubectl apply -f k8s/
+kubectl rollout status deploy/mysql -n food-ordering
+kubectl rollout status deploy/backend -n food-ordering
+kubectl rollout status deploy/frontend -n food-ordering
+kubectl get pods,svc,pvc -n food-ordering
+```
+
+Use `kubectl port-forward -n food-ordering svc/frontend 8081:80` and open http://localhost:8081. Without an ingress controller, the frontend NodePort is 30080. To publish images, tag both images with your Docker Hub namespace, run `docker login`, then `docker push`; credentials and registry namespace are intentionally not hard-coded.
+
+### Monitoring
+
+Prometheus config is in `prometheus/prometheus.yml`; the in-cluster target uses the backend Service DNS. The Compose config is also included for a local run. Import/provision `grafana/dashboards/food-ordering.json` for the four panels. Grafana alert provisioning is in `grafana/alerting/food-ordering.yaml`: p95 exceeds 1s for 2m, with request rate >0.1 req/s to suppress idle-traffic false alerts. The pod readiness panel needs kube-state-metrics; it may be empty without that exporter.
+
+PromQL:
+
+```promql
+sum(rate(http_server_requests_seconds_count[5m]))
+histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket[5m])))
+sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+```
+
+The first query is requests per second, the second estimates p95 latency in seconds, and the third is 5xx responses per second. Validate the metrics endpoint, Prometheus **Status → Targets**, panels, and alert evaluation after generating traffic. Screenshots and actual successful deployment evidence must be captured from the target cluster at submission time.
